@@ -8,6 +8,7 @@
     "scripting",
     "storage",
     "webRequest",
+    "declarativeNetRequest",
     "notifications"
   ],
   "background": {
@@ -19,6 +20,15 @@
     "https://cdn-api-prod-ytp.tcddtasimacilik.gov.tr/*",
     "https://web-api-prod-ytp.tcddtasimacilik.gov.tr/*"
   ],
+  "declarative_net_request": {
+    "rule_resources": [
+      {
+        "id": "ruleset_1",
+        "enabled": true,
+        "path": "rules.json"
+      }
+    ]
+  },
   "action": {
     "default_popup": "popup.html",
     "default_icon": {

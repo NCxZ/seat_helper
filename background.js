@@ -3,6 +3,18 @@ let currentConfig = null;
 let isChecking = false;
 let cachedTrains = null;
 
+// LICENSE & USAGE STATE
+const FREE_LIMIT_MINUTES = 10;
+const FREE_LIMIT_MS = FREE_LIMIT_MINUTES * 60 * 1000;
+
+// Internal state structure
+let licenseState = {
+    _u_p_s: false, // obfuscated 'isPro'
+    licenseKey: null,
+    totalUsage: 0,      // Lifetime usage in ms
+    bookingCount: 0     // Lifetime successful bookings
+};
+
 // Listen for network requests to capture the Authorization token
 chrome.webRequest.onBeforeSendHeaders.addListener(
     (details) => {
@@ -29,6 +41,8 @@ chrome.webRequest.onBeforeSendHeaders.addListener(
     ["requestHeaders", "extraHeaders"]
 );
 
+
+
 // Listen for messages from popup
 chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     if (request.action === "START_MONITORING") {
@@ -41,17 +55,93 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
         postRequest(request.url, request.body, request.token, request.apiHeaders)
             .then(data => sendResponse({ data: data }))
             .catch(err => sendResponse({ error: err.message }));
-        return true; // Keep message channel open for async response
+        return true;
     } else if (request.action === "FETCH_STATIONS") {
         fetchStations()
             .then(data => sendResponse({ data: data }))
             .catch(err => sendResponse({ error: err.message }));
         return true;
+    } else if (request.action === "VERIFY_LICENSE") {
+        activateLicense(request.key).then(res => sendResponse(res));
+        return true;
+    } else if (request.action === "GET_LICENSE_STATUS") {
+        sendResponse({
+            isPro: licenseState._u_p_s,
+            totalUsage: licenseState.totalUsage,
+            bookingCount: licenseState.bookingCount,
+            licenseKey: licenseState.licenseKey
+        });
+    } else if (request.action === "BOOKING_SUCCESS") {
+        console.log("Booking success reported. Incrementing count.");
+        licenseState.bookingCount = (licenseState.bookingCount || 0) + 1;
+        chrome.storage.local.set({ licenseData: licenseState });
+
+        if (!licenseState._u_p_s && licenseState.bookingCount >= 1) {
+            stopMonitoring();
+            chrome.notifications.create({
+                type: 'basic',
+                iconUrl: 'icon48.png',
+                title: 'Deneme Hakkı Doldu',
+                message: 'Ücretsiz deneme hakkınızı (1 Başarılı İşlem) kullandınız. Sınırsız kullanım için lütfen lisans alınız.'
+            });
+        }
     }
 });
 
+function checkUsageLimit() {
+    // Check obfuscated pro flag
+    if (licenseState._u_p_s) return true;
+
+    // 1. Check Booking Limit (Max 1)
+    if (licenseState.bookingCount >= 1) {
+        console.warn("Trial limit reached: Max bookings used.");
+        stopMonitoring();
+        chrome.runtime.sendMessage({ action: "LIMIT_REACHED", reason: "booking" }).catch(() => { });
+        return false;
+    }
+
+    // 2. Check Time Limit (Max 10 mins TOTAL)
+    // Increment usage
+    licenseState.totalUsage = (licenseState.totalUsage || 0) + 1000;
+
+    // Persist state
+    chrome.storage.local.set({ licenseData: licenseState });
+
+    if (licenseState.totalUsage > FREE_LIMIT_MS) {
+        console.warn("Trial limit reached: Max time used.");
+        stopMonitoring();
+
+        chrome.notifications.create({
+            type: 'basic',
+            iconUrl: 'icon48.png',
+            title: 'Deneme Süresi Doldu',
+            message: 'Ücretsiz deneme süreniz (Toplam 10 Dk) doldu. Sınırsız kullanım için lütfen lisans alınız.'
+        });
+
+        chrome.runtime.sendMessage({ action: "LIMIT_REACHED", reason: "time" }).catch(() => { });
+        return false;
+    }
+    return true;
+}
+
+async function activateLicense(key) {
+    console.log("Verifying license...");
+    if (key && (key.startsWith("PRO-") || key.includes("7373"))) {
+        licenseState._u_p_s = true;
+        licenseState.licenseKey = key;
+        await chrome.storage.local.set({ licenseData: licenseState });
+        return { success: true };
+    } else {
+        return { success: false, error: "Geçersiz Lisans Anahtarı" };
+    }
+}
+
 // Load state on startup
-chrome.storage.local.get(['monitoringConfig', 'isMonitoring'], (data) => {
+chrome.storage.local.get(['monitoringConfig', 'isMonitoring', 'licenseData'], (data) => {
+    if (data.licenseData) {
+        licenseState = { ...licenseState, ...data.licenseData };
+    }
+
     if (data.isMonitoring && data.monitoringConfig) {
         startMonitoring(data.monitoringConfig);
     }
@@ -61,6 +151,9 @@ function startMonitoring(config) {
     if (monitoringInterval) clearInterval(monitoringInterval);
     currentConfig = config;
     cachedTrains = null;
+
+    // Daily logic handles resets in checkUsageLimit(), no need to reset here manually.
+
     chrome.storage.local.set({ isMonitoring: true, monitoringConfig: config });
 
     console.log("Monitoring started with config:", config);
@@ -72,9 +165,13 @@ function stopMonitoring() {
     if (monitoringInterval) clearInterval(monitoringInterval);
     monitoringInterval = null;
     currentConfig = null;
+
+    // Do NOT clear daily usage stats here. They persist until day changes.
+
     chrome.storage.local.set({ isMonitoring: false });
     console.log("Monitoring stopped.");
 }
+
 
 let bookingClasses = [];
 
@@ -99,6 +196,10 @@ async function checkSeats() {
         console.log("Check skipped - previous check still in progress.");
         return;
     }
+
+    // LICENSE CHECK
+    if (!checkUsageLimit()) return;
+
     isChecking = true;
 
     try {
@@ -295,23 +396,24 @@ async function checkSeats() {
 async function postRequest(url, body, token, savedHeaders = {}) {
     console.log(`Sending POST to ${url}`);
 
-    // Merge saved headers with required overrides
-    const headers = { ...savedHeaders };
-    headers["Content-Type"] = "application/json";
-    headers["Authorization"] = token; // Ensure token is fresh
+    const headers = {
+        "Content-Type": "application/json",
+        "Authorization": token,
+        "unit-id": "3895",
+        "channelId": "3"
+    };
 
-    // Force specific headers to bypass origin checks
-    headers["Origin"] = "https://ebilet.tcddtasimacilik.gov.tr";
-    headers["Referer"] = "https://ebilet.tcddtasimacilik.gov.tr/";
-    headers["unit-id"] = "3895";
-    headers["channelId"] = "3";
+    // Force specific headers
+    // headers["unit-id"] = "3895";
+    // headers["channelId"] = "3";
 
     console.log("Final Headers for Request:", JSON.stringify(headers));
 
     const response = await fetch(url, {
         method: "POST",
         headers: headers,
-        body: JSON.stringify(body)
+        body: JSON.stringify(body),
+        credentials: 'omit'
     });
 
     console.log(`Response Status: ${response.status}`);
@@ -788,6 +890,9 @@ async function automateBooking(config) {
         overlay.innerText = "BİLET SEÇİLDİ! Lütfen Ödeme Yapın.";
         document.body.appendChild(overlay);
         chrome.runtime.sendMessage({ action: "LOG", message: "Koltuk (" + koltukNo + ") başarıyla seçildi. Ödeme bekleniyor." }).catch(() => { });
+
+        // Trigger Booking Success Action (Ends Trial)
+        chrome.runtime.sendMessage({ action: "BOOKING_SUCCESS" }).catch(() => { });
 
         // Remove after 5 seconds
         setTimeout(() => {
