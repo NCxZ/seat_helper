@@ -73,24 +73,18 @@ label {
     display: block;
 }
 
-/* Cards */
-.card {
-    background: var(--surface);
-    border-radius: var(--radius);
-    padding: 16px;
-    box-shadow: var(--shadow-sm);
-    border: 1px solid #e2e8f0;
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-}
-
 /* Header Section */
 .header {
     display: flex;
     justify-content: space-between;
     align-items: center;
     margin-bottom: 4px;
+}
+
+.header-badges {
+    display: flex;
+    gap: 8px;
+    align-items: center;
 }
 
 /* Status Badge */
@@ -104,11 +98,18 @@ label {
     font-size: 11px;
     font-weight: 600;
     color: var(--text-light);
+    cursor: default;
 }
 
 .status-badge.active {
     background: var(--success-bg);
     color: var(--success-text);
+}
+
+.status-badge.license-active {
+    background: linear-gradient(135deg, #dcfce7 0%, #f0fdf4 100%);
+    color: #15803d;
+    border: 1px solid #bbf7d0;
 }
 
 .dot {
@@ -139,7 +140,7 @@ label {
 
 /* License Box (Premium) */
 .license-box {
-    padding: 12px;
+    padding: 8px 12px;
     border-radius: var(--radius);
     background: linear-gradient(135deg, #fffbeb 0%, #fff 100%);
     border: 1px solid #fde68a;
@@ -156,7 +157,8 @@ label {
 }
 
 .status-icon {
-    font-size: 20px;
+    font-size: 18px;
+    /* Slightly smaller */
 }
 
 .license-details {
@@ -166,12 +168,12 @@ label {
 
 #license-title {
     font-weight: 700;
-    font-size: 13px;
+    font-size: 12px;
     color: var(--warning-text);
 }
 
 #license-subtitle {
-    font-size: 11px;
+    font-size: 10px;
     color: var(--warning-text);
     opacity: 0.8;
 }
@@ -180,9 +182,9 @@ label {
     background: linear-gradient(145deg, #fbbf24, #d97706);
     color: white;
     border: none;
-    padding: 6px 14px;
+    padding: 4px 12px;
     border-radius: 20px;
-    font-size: 11px;
+    font-size: 10px;
     font-weight: 700;
     cursor: pointer;
     box-shadow: 0 2px 4px rgba(245, 158, 11, 0.3);
@@ -196,13 +198,83 @@ label {
 
 /* Pro State */
 .license-box.pro {
-    background: linear-gradient(135deg, #ecfdf5 0%, #ffffff 100%);
-    border-color: #6ee7b7;
+    background: linear-gradient(135deg, #f0fdf4 0%, #ffffff 100%);
+    border-color: #bbf7d0;
+    padding: 8px 12px;
+    justify-content: center;
 }
 
-.license-box.pro #license-title,
+.license-box.pro .license-info {
+    gap: 8px;
+}
+
+.license-box.pro .status-icon {
+    font-size: 16px;
+}
+
+.license-box.pro #license-title {
+    color: var(--success-text);
+    font-size: 12px;
+    font-weight: 600;
+}
+
 .license-box.pro #license-subtitle {
     color: var(--success-text);
+    font-size: 10px;
+    opacity: 0.8;
+    font-weight: 500;
+}
+
+/* Cards */
+.card {
+    background: var(--surface);
+    border-radius: var(--radius);
+    padding: 12px;
+    /* Reduced from 16px */
+    box-shadow: var(--shadow-sm);
+    border: 1px solid #e2e8f0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    /* Reduced from 12px */
+}
+
+/* Route Layout (Stacked) */
+.route-row {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    position: relative;
+    /* For swap button positioning */
+}
+
+/* Swap Button Position for Stacked Layout */
+.swap-container {
+    position: absolute;
+    right: 8px;
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 10;
+    margin: 0 !important;
+    /* Override inline styles if any */
+}
+
+/* Schedule Grid Layout */
+.schedule-row {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.date-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.date-row .form-group {
+    flex: 1;
+    margin-bottom: 0;
 }
 
 /* Inputs & Selects */
@@ -210,45 +282,46 @@ select,
 input[type="text"],
 input[type="date"] {
     width: 100%;
-    padding: 10px;
+    padding: 6px 8px;
+    /* Reduced padding */
     border: 1px solid transparent;
-    /* No Default Border */
     background-color: var(--input-bg);
     border-radius: var(--radius-sm);
-    font-size: 13px;
+    font-size: 11px;
+    /* Smaller font as requested */
     color: var(--text);
     transition: all 0.2s;
     outline: none;
-}
-
-select:focus,
-input:focus {
-    background-color: var(--surface);
-    border-color: var(--primary);
-    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+    height: 30px;
+    /* Condensed height */
 }
 
 /* Custom Checkboxes */
 .checkbox-group {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
-    gap: 8px;
+    gap: 4px;
+    /* Reduced gap */
 }
 
 .checkbox-label {
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 6px;
-    padding: 8px;
+    gap: 4px;
+    padding: 6px;
     background: var(--input-bg);
     border-radius: var(--radius-sm);
-    font-size: 11px;
+    font-size: 10px;
+    /* Smaller text */
     font-weight: 500;
     cursor: pointer;
     border: 1px solid transparent;
     transition: all 0.2s;
     text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .checkbox-label:has(input:checked) {
@@ -376,6 +449,28 @@ input:focus {
     width: 280px;
     box-shadow: var(--shadow);
     text-align: center;
+    position: relative;
+    /* Fix for absolute positioning of close icon */
+}
+
+.secondary-btn {
+    width: 100%;
+    padding: 10px;
+    margin-top: 8px;
+    border: 1px solid #e2e8f0;
+    border-radius: var(--radius);
+    background: transparent;
+    color: var(--text-light);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.secondary-btn:hover {
+    background: #f1f5f9;
+    color: var(--text);
+    border-color: #cbd5e1;
 }
 
 .close-modal {

@@ -4,7 +4,7 @@ let isChecking = false;
 let cachedTrains = null;
 
 // LICENSE & USAGE STATE
-const FREE_LIMIT_MINUTES = 10;
+const FREE_LIMIT_MINUTES = 60;
 const FREE_LIMIT_MS = FREE_LIMIT_MINUTES * 60 * 1000;
 
 // Internal state structure
@@ -115,7 +115,7 @@ function checkUsageLimit() {
             type: 'basic',
             iconUrl: 'icon48.png',
             title: 'Deneme Süresi Doldu',
-            message: 'Ücretsiz deneme süreniz (Toplam 10 Dk) doldu. Sınırsız kullanım için lütfen lisans alınız.'
+            message: 'Ücretsiz deneme süreniz (Toplam 1 Saat) doldu. Sınırsız kullanım için lütfen lisans alınız.'
         });
 
         chrome.runtime.sendMessage({ action: "LIMIT_REACHED", reason: "time" }).catch(() => { });

@@ -73,6 +73,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     document.querySelector(".close-modal").addEventListener("click", () => {
         document.getElementById("license-modal").style.display = "none";
     });
+    document.getElementById("btn-close-modal-btn").addEventListener("click", () => {
+        document.getElementById("license-modal").style.display = "none";
+    });
     document.getElementById("btn-activate-license").addEventListener("click", () => {
         const key = document.getElementById("license-key-input").value.trim();
         if (!key) return;
@@ -108,6 +111,8 @@ document.addEventListener("DOMContentLoaded", async () => {
 function checkLicenseStatus() {
     chrome.runtime.sendMessage({ action: "GET_LICENSE_STATUS" }, (state) => {
         const panel = document.getElementById("license-panel");
+        const licenseBadge = document.getElementById("license-badge");
+
         const title = document.getElementById("license-title");
         const subtitle = document.getElementById("license-subtitle");
         const icon = document.getElementById("license-icon");
@@ -115,11 +120,9 @@ function checkLicenseStatus() {
         const startBtn = document.getElementById("btn-start");
 
         if (state && state.isPro) {
-            panel.classList.add("pro");
-            icon.textContent = "✅";
-            title.textContent = "PRO LİSANS AKTİF";
-            subtitle.textContent = "Sınırsız Kullanım (Teşekkürler!)";
-            upgradeBtn.style.display = "none";
+            // PRO STATE: Show minimal badge in header, hide big panel
+            panel.style.display = "none";
+            licenseBadge.style.display = "flex";
 
             // Enable start button
             startBtn.disabled = false;
@@ -128,13 +131,17 @@ function checkLicenseStatus() {
             if (startBtn.innerHTML.includes("LİMİT")) startBtn.innerHTML = "<span>▶</span> BAŞLAT";
 
         } else {
+            // FREE STATE: Show big panel for upgrade, hide header badge
+            panel.style.display = "flex";
+            licenseBadge.style.display = "none";
+
             panel.classList.remove("pro");
             icon.textContent = "🔒";
             title.textContent = "Ücretsiz Sürüm";
             upgradeBtn.style.display = "block";
 
-            // Check Limits (10 min or 1 booking)
-            const FREE_LIMIT_MS = 10 * 60 * 1000;
+            // Check Limits (60 min or 1 booking)
+            const FREE_LIMIT_MS = 60 * 60 * 1000;
             const isLimitReached = (state.totalUsage >= FREE_LIMIT_MS) || (state.bookingCount >= 1);
 
             if (isLimitReached) {
@@ -147,7 +154,7 @@ function checkLicenseStatus() {
                 startBtn.style.cursor = "not-allowed";
                 startBtn.title = "Ücretsiz kullanım hakkınız doldu. Devam etmek için yükseltin.";
             } else {
-                subtitle.textContent = "10dk / 1 İşlem Limiti";
+                subtitle.textContent = "1 Saat / 1 İşlem Limiti";
                 subtitle.style.color = ""; // Reset
 
                 startBtn.disabled = false;
