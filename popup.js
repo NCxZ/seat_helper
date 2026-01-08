@@ -48,11 +48,16 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
     });
 
-    // Listen for storage changes (token update)
+    // Listen for storage changes
     chrome.storage.onChanged.addListener((changes, namespace) => {
-        if (namespace === 'local' && changes.authToken) {
-            authToken = changes.authToken.newValue;
-            updateStatus("Token Yakalandı!", "green");
+        if (namespace === 'local') {
+            if (changes.authToken) {
+                authToken = changes.authToken.newValue;
+                updateStatus("Token Yakalandı!", "green");
+            }
+            if (changes.isMonitoring) {
+                setRunningState(changes.isMonitoring.newValue);
+            }
         }
     });
     // Listen for log messages

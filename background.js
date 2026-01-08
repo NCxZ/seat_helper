@@ -129,11 +129,59 @@ function checkUsageLimit() {
     return true;
 }
 
+// --- FINGERPRINTING & HARDWARE ID ---
+async function createOffscreen() {
+    if (await chrome.offscreen.hasDocument()) return;
+    await chrome.offscreen.createDocument({
+        url: 'offscreen.html',
+        reasons: ['DOM_SCRAPING'],
+        justification: 'Generating device fingerprint for license verification'
+    });
+}
+
+async function closeOffscreen() {
+    if (await chrome.offscreen.hasDocument()) {
+        await chrome.offscreen.closeDocument();
+    }
+}
+
 async function getHardwareId() {
+    // 1. Try Memory/Local Cache to avoid frequent fingerprinting
+    if (licenseState.cachedHwId) return licenseState.cachedHwId;
+
     const data = await chrome.storage.local.get("hardwareId");
+    // If we have a stored ID that LOOKS like a legacy random ID (starts with "device-"), 
+    // we want to migrate to the new Fingerprint ID unless the user is already licensed with it.
+    // However, user specifically asked for "Shared ID", so we should FORCE regeneration 
+    // if the current ID is the random fallback. But to avoid breaking existing valid license sessions:
+    // Strategies:
+    // A) If license is VALID, keep using stored ID? No, user wants shared ID.
+    // B) Always try to generate fingerprint.
+
+    // Let's implement robust fingerprint generation.
+    try {
+        await createOffscreen();
+        const response = await chrome.runtime.sendMessage({ action: 'GET_FINGERPRINT' });
+        await closeOffscreen(); // Cleanup
+
+        if (response && response.fingerprint) {
+            const fpId = "fp-" + response.fingerprint.substring(0, 16); // Shorten for readability
+
+            // Save for cache
+            licenseState.cachedHwId = fpId;
+
+            // Persist (just for lookup consistency, though it's deterministic)
+            await chrome.storage.local.set({ hardwareId: fpId });
+            return fpId;
+        }
+    } catch (e) {
+        console.error("Fingerprint generation failed:", e);
+    }
+
+    // Fallback: Use stored random ID or create new one
+    // This happens if offscreen API fails or something blocks it
     if (data.hardwareId) return data.hardwareId;
 
-    // Generate a random ID if not exists
     const newId = 'device-' + Math.random().toString(36).substr(2, 9) + '-' + Date.now();
     await chrome.storage.local.set({ hardwareId: newId });
     return newId;
@@ -210,7 +258,15 @@ async function activateLicense(key) {
         if (resData.data.status === 'VALID') {
             licenseState._u_p_s = true;
             licenseState.licenseKey = resData.data.licenseKey;
-            await chrome.storage.local.set({ licenseData: licenseState });
+
+            // Store Signed Data and Signature for Tamper Proofing
+            const secureStorage = {
+                licenseData: licenseState,
+                signedData: resData.data, // The raw object that was signed
+                signature: resData.signature
+            };
+
+            await chrome.storage.local.set(secureStorage);
             return { success: true };
         } else {
             return { success: false, error: "Lisans geçersiz veya süresi dolmuş." };
@@ -223,9 +279,50 @@ async function activateLicense(key) {
 }
 
 // Load state on startup
-chrome.storage.local.get(['monitoringConfig', 'isMonitoring', 'licenseData'], (data) => {
+chrome.storage.local.get(['monitoringConfig', 'isMonitoring', 'licenseData', 'signedData', 'signature'], async (data) => {
     if (data.licenseData) {
         licenseState = { ...licenseState, ...data.licenseData };
+    }
+
+    // TAMPER CHECK: Verify Signature on Startup
+    // If public key is set, we must verify that the stored license is valid for THIS device
+    if (LICENSE_PUBLIC_KEY !== "/2Lnzw2Vz6Ieu5Hc9wiH2cmQa99Jv4xPTu9y4yEid7A=" && data.signedData && data.signature) {
+        try {
+            const currentHwId = await getHardwareId();
+
+            // Re-construct the message that was signed
+            const dataString = JSON.stringify(data.signedData);
+            const messageBytes = stringToUint8Array(dataString);
+            const signatureBytes = base64ToUint8Array(data.signature);
+            const publicKeyBytes = base64ToUint8Array(LICENSE_PUBLIC_KEY);
+
+            const verified = nacl.sign.detached.verify(messageBytes, signatureBytes, publicKeyBytes);
+
+            // Also check if hardwareId in the signed data matches current device
+            // This prevents copying chrome.storage from one valid PC to another
+            const hwIdMatch = (data.signedData.hardwareId === currentHwId);
+
+            if (!verified || !hwIdMatch) {
+                console.warn("SECURITY ALERT: Stored license signature is INVALID or HW ID Mismatch! Resetting license.");
+                licenseState._u_p_s = false;
+                licenseState.licenseKey = null;
+                // Remove invalid data
+                chrome.storage.local.set({ licenseData: licenseState });
+            } else {
+                console.log("License signature verified successfully.");
+            }
+        } catch (e) {
+            console.error("Signature verification error on startup:", e);
+            // Default to safe state if check fails
+            licenseState._u_p_s = false;
+        }
+    } else if (licenseState._u_p_s && LICENSE_PUBLIC_KEY !== "/2Lnzw2Vz6Ieu5Hc9wiH2cmQa99Jv4xPTu9y4yEid7A=") {
+        // If we say we are PRO but have no signature to prove it (and we have a real key configured), revoke it.
+        // This handles simple 'edit local storage' attacks where user just adds licenseData but no signature.
+        console.warn("SECURITY ALERT: Pro status found without valid signature. Resetting.");
+        licenseState._u_p_s = false;
+        licenseState.licenseKey = null;
+        chrome.storage.local.set({ licenseData: licenseState });
     }
 
     if (data.isMonitoring && data.monitoringConfig) {
