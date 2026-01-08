@@ -1,3 +1,8 @@
+importScripts('nacl.min.js');
+
+const LICENSE_API_URL = "http://localhost:3000";
+const LICENSE_PUBLIC_KEY = "/2Lnzw2Vz6Ieu5Hc9wiH2cmQa99Jv4xPTu9y4yEid7A=";
+
 let monitoringInterval = null;
 let currentConfig = null;
 let isChecking = false;
@@ -124,15 +129,96 @@ function checkUsageLimit() {
     return true;
 }
 
+async function getHardwareId() {
+    const data = await chrome.storage.local.get("hardwareId");
+    if (data.hardwareId) return data.hardwareId;
+
+    // Generate a random ID if not exists
+    const newId = 'device-' + Math.random().toString(36).substr(2, 9) + '-' + Date.now();
+    await chrome.storage.local.set({ hardwareId: newId });
+    return newId;
+}
+
+// Base64 to Uint8Array helper
+function base64ToUint8Array(base64) {
+    const binary_string = atob(base64);
+    const len = binary_string.length;
+    const bytes = new Uint8Array(len);
+    for (let i = 0; i < len; i++) {
+        bytes[i] = binary_string.charCodeAt(i);
+    }
+    return bytes;
+}
+
+// String to Uint8Array helper (UTF-8)
+function stringToUint8Array(str) {
+    return new TextEncoder().encode(str);
+}
+
 async function activateLicense(key) {
-    console.log("Verifying license...");
-    if (key && (key.startsWith("PRO-") || key.includes("7373"))) {
-        licenseState._u_p_s = true;
-        licenseState.licenseKey = key;
-        await chrome.storage.local.set({ licenseData: licenseState });
-        return { success: true };
-    } else {
-        return { success: false, error: "Geçersiz Lisans Anahtarı" };
+    console.log("Verifying license with server...");
+
+    try {
+        const hardwareId = await getHardwareId();
+        const payload = {
+            licenseKey: key,
+            hardwareId: hardwareId
+        };
+
+        const response = await fetch(`${LICENSE_API_URL}/api/license/verify`, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify(payload)
+        });
+
+        const resData = await response.json();
+
+        if (!resData.success) {
+            return { success: false, error: resData.error || "Lisans doğrulama başarısız." };
+        }
+
+        // Verify Signature
+        // The server should sign the JSON string of the 'data' object.
+        // NOTE: Exact JSON stringification match is required. 
+        // Ideally server sends the raw string payload that was signed. 
+        // Assuming server signs JSON.stringify(resData.data).
+
+        // If you haven't set the public key yet, we skip verification or fail
+        if (LICENSE_PUBLIC_KEY === "INSERT_PUBLIC_KEY_HERE") {
+            console.warn("Public Key not set. Skipping signature verification (INSECURE).");
+            // Update state anyway for testing
+            licenseState._u_p_s = (resData.data.status === 'VALID');
+            licenseState.licenseKey = resData.data.licenseKey;
+            await chrome.storage.local.set({ licenseData: licenseState });
+            return { success: true, warning: "Signature check skipped: Missing Public Key" };
+        }
+
+        const signatureBytes = base64ToUint8Array(resData.signature);
+        const dataString = JSON.stringify(resData.data);
+        const messageBytes = stringToUint8Array(dataString);
+        const publicKeyBytes = base64ToUint8Array(LICENSE_PUBLIC_KEY);
+
+        const verified = nacl.sign.detached.verify(messageBytes, signatureBytes, publicKeyBytes);
+
+        if (!verified) {
+            console.error("Signature verification failed!");
+            return { success: false, error: "Güvenlik doğrulaması başarısız (İmza Hatası)." };
+        }
+
+        if (resData.data.status === 'VALID') {
+            licenseState._u_p_s = true;
+            licenseState.licenseKey = resData.data.licenseKey;
+            await chrome.storage.local.set({ licenseData: licenseState });
+            return { success: true };
+        } else {
+            return { success: false, error: "Lisans geçersiz veya süresi dolmuş." };
+        }
+
+    } catch (err) {
+        console.error("License activation error:", err);
+        return { success: false, error: "Sunucu bağlantı hatası." };
     }
 }
 

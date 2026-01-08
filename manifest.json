@@ -18,7 +18,8 @@
     "https://ebilet.tcddtasimacilik.gov.tr/*",
     "https://api-yebsp.tcddtasimacilik.gov.tr/*",
     "https://cdn-api-prod-ytp.tcddtasimacilik.gov.tr/*",
-    "https://web-api-prod-ytp.tcddtasimacilik.gov.tr/*"
+    "https://web-api-prod-ytp.tcddtasimacilik.gov.tr/*",
+    "http://localhost:3000/*"
   ],
   "declarative_net_request": {
     "rule_resources": [
