@@ -210,77 +210,104 @@ async function checkSeats() {
                 const seatMapData = await postRequest(seatMapUrl, seatMapBody, authToken, apiHeaders);
 
                 if (seatMapData && seatMapData.seatMaps) {
-                    let foundVagon = null;
-                    let foundSeat = null;
-                    let foundTrainCarId = null;
+                    let foundSeats = []; // Array of { vagon: "", seat: "", classId: "" }
+                    const neededSeats = parseInt(currentConfig.passengerCount, 10) || 1;
+                    const yanYana = currentConfig.yanYana === true;
 
                     // Iterate over wagons in the response
                     for (let i = 0; i < seatMapData.seatMaps.length; i++) {
                         const wagon = seatMapData.seatMaps[i];
-                        // User Logic: Check if availableSeatCount > 0
                         if (wagon.availableSeatCount > 0) {
-                            // Get all sellable seats in this wagon
                             const allSeats = wagon.seatPrices || [];
-                            // Get occupied/allocated seats
                             const occupiedSeats = wagon.allocationSeats || [];
 
                             // Filter: Purchasable = All - Occupied
                             const purchasableSeats = allSeats.filter(seat => {
-                                // Check if this seat number exists in occupied list
                                 const isOccupied = occupiedSeats.some(occ => occ.seatNumber === seat.seatNumber);
                                 return !isOccupied;
                             });
 
                             if (purchasableSeats.length > 0) {
-                                const vagonInfo = wagon.wagonNo || (i + 1);
-                                console.log(`[${targetTrain.name} - ${vagonInfo}. Vagon] Purchasable Seats:`, JSON.stringify(purchasableSeats));
-                                // Now filter by User Allowed Ticket Types (Classes)
+                                const vagonInfo = wagon.wagonNo || (i + 1).toString();
                                 const allowedClasses = currentConfig.allowedClasses || {};
-                                console.log("Allowed Classes for Check:", JSON.stringify(allowedClasses));
 
-                                const validSeat = purchasableSeats.find(seat => {
-                                    // 1. Direct ID Match (New Logic)
+                                // Get all valid purchasable seats based on user preferences
+                                const validPurchasableSeats = purchasableSeats.filter(seat => {
                                     for (const key in allowedClasses) {
                                         const val = allowedClasses[key];
-                                        if (val && typeof val === 'object' && val.checked && val.id === seat.cabinClassId) {
-                                            return true;
-                                        }
+                                        if (val && typeof val === 'object' && val.checked && val.id === seat.cabinClassId) return true;
                                     }
-
-                                    // 2. Fallback: Name Match (Old Logic)
                                     const classInfo = bookingClasses.find(bc => bc.cabinClass && bc.cabinClass.id === seat.cabinClassId);
                                     if (classInfo) {
                                         const val = allowedClasses[classInfo.name];
-                                        if (val === true) return true; // Legacy boolean
-                                        if (val && typeof val === 'object' && val.checked) return true; // New object match by name
+                                        if (val === true) return true;
+                                        if (val && typeof val === 'object' && val.checked) return true;
                                     }
                                     return false;
                                 });
 
-                                if (validSeat) {
-                                    // Found a valid match!
-                                    // Wagon numbering logic: user said trainIndex 0 -> 1. vagon.
-                                    // But usually wagon.wagonNo is available. Use it if present, else fallback.
-                                    foundVagon = wagon.wagonNo || (i + 1).toString();
-                                    foundSeat = validSeat.seatNumber;
-                                    foundTrainCarId = wagon.trainCarId; // User said trainCarId is here
+                                if (validPurchasableSeats.length > 0) {
+                                    if (neededSeats === 2 && yanYana) {
+                                        // Find side-by-side seats in this wagon (A-B or C-D pair in same row)
+                                        const rowMap = {};
+                                        for (const s of validPurchasableSeats) {
+                                            const match = s.seatNumber.match(/^(\d+)([A-Z])$/i);
+                                            if (match) {
+                                                const row = match[1];
+                                                const letter = match[2].toUpperCase();
+                                                if (!rowMap[row]) rowMap[row] = [];
+                                                rowMap[row].push({ letter, seatObj: s });
+                                            }
+                                        }
 
-                                    console.log(`FOUND SPECIFIC SEAT: Vagon ${foundVagon}, Seat ${foundSeat}, ClassId: ${validSeat.cabinClassId}`);
-                                    break;
+                                        for (const row in rowMap) {
+                                            const letters = rowMap[row].map(x => x.letter);
+                                            // Check for A-B pair
+                                            if (letters.includes('A') && letters.includes('B')) {
+                                                const seatA = rowMap[row].find(x => x.letter === 'A').seatObj;
+                                                const seatB = rowMap[row].find(x => x.letter === 'B').seatObj;
+                                                foundSeats = [
+                                                    { vagon: vagonInfo, seat: seatA.seatNumber, classId: seatA.cabinClassId },
+                                                    { vagon: vagonInfo, seat: seatB.seatNumber, classId: seatB.cabinClassId }
+                                                ];
+                                                break; // Found a pair, break row loop
+                                            }
+                                            // Check for C-D pair
+                                            if (letters.includes('C') && letters.includes('D')) {
+                                                const seatC = rowMap[row].find(x => x.letter === 'C').seatObj;
+                                                const seatD = rowMap[row].find(x => x.letter === 'D').seatObj;
+                                                foundSeats = [
+                                                    { vagon: vagonInfo, seat: seatC.seatNumber, classId: seatC.cabinClassId },
+                                                    { vagon: vagonInfo, seat: seatD.seatNumber, classId: seatD.cabinClassId }
+                                                ];
+                                                break; // Found a pair, break row loop
+                                            }
+                                        }
+                                    } else {
+                                        // Pick any valid seat(s) needed
+                                        for (const s of validPurchasableSeats) {
+                                            // Ensure not picking the exact same seat twice (already handled uniquely by filter, but check length)
+                                            if (foundSeats.length < neededSeats) {
+                                                foundSeats.push({ vagon: vagonInfo, seat: s.seatNumber, classId: s.cabinClassId });
+                                            }
+                                        }
+                                    }
+
+                                    // Stop exploring other wagons if we have enough seats
+                                    if (foundSeats.length === neededSeats) break;
                                 }
                             }
                         }
                     }
 
-                    if (foundVagon && foundSeat && foundTrainCarId) {
-                        const successMsg = `KOLTUK BULUNDU! ${targetTrain.name} - Vagon: ${foundVagon}, Koltuk: ${foundSeat}`;
-                        console.log(`STOPPING: Proceeding with Vagon ${foundVagon}, Seat ${foundSeat}`);
+                    if (foundSeats.length === neededSeats) {
+                        const seatLabels = foundSeats.map(s => `${s.vagon}.Vagon ${s.seat}`).join(" ve ");
+                        const successMsg = `KOLTUK BULUNDU! ${targetTrain.name} - ${seatLabels}`;
+                        console.log(`STOPPING: Proceeding with seats:`, JSON.stringify(foundSeats));
 
-                        // Send log to popup
                         chrome.runtime.sendMessage({ action: "LOG", message: successMsg }).catch(() => { });
 
                         const configToUse = { ...currentConfig };
-
                         let targetTime = "Any";
                         if (targetTrain.segments && targetTrain.segments.length > 0) {
                             const d = new Date(targetTrain.segments[0].departureTime);
@@ -288,11 +315,11 @@ async function checkSeats() {
                         }
 
                         stopMonitoring();
-
-                        // Found specific seat - Stop monitoring and proceed to booking
                         console.log("Proceeding to UI automation...");
 
-                        notifyAndAct(configToUse, targetTrain.id, foundVagon, foundSeat, targetTime);
+                        // Adjust parameter payload for automation script
+                        // Pass an array of target seats
+                        notifyAndAct(configToUse, targetTrain.id, foundSeats, targetTime);
                         return;
                     }
                 }
@@ -354,13 +381,14 @@ async function postRequest(url, body, token, savedHeaders = {}) {
     return response.json();
 }
 
-async function notifyAndAct(config, seferId, vagonNo, koltukNo, targetTime) {
+async function notifyAndAct(config, seferId, foundSeats, targetTime) {
     // Notify User
+    const seatLabels = foundSeats.map(s => `${s.vagon}.Vagon ${s.seat}`).join(" & ");
     chrome.notifications.create({
         type: 'basic',
         iconUrl: 'icon48.png',
         title: 'Bilet Bulundu!',
-        message: `Koltuk: ${koltukNo}, Vagon: ${vagonNo}. TCDD sekmesi açılıyor.`
+        message: `Koltuklar: ${seatLabels}. TCDD sekmesi açılıyor.`
     });
 
     // Find or Open TCDD Tab
@@ -381,14 +409,14 @@ async function notifyAndAct(config, seferId, vagonNo, koltukNo, targetTime) {
     chrome.scripting.executeScript({
         target: { tabId: tabId },
         func: automateBooking,
-        args: [{ ...config, vagonNo, koltukNo, targetTime }]
+        args: [{ ...config, targetSeats: foundSeats, targetTime }]
     });
 }
 
 // this function runs IN THE PAGE context
 async function automateBooking(config) {
-    const { vagonNo, koltukNo, targetTime } = config;
-    console.log("Automation started with config:", config, "Target Time:", targetTime);
+    const { targetSeats, targetTime } = config;
+    console.log("Automation started with config:", config, "Target Seats:", targetSeats, "Target Time:", targetTime);
 
     // Ensure we use the specific train time found by the monitor
     config.time = targetTime || config.time || (config.times ? config.times[0] : "");
@@ -398,6 +426,8 @@ async function automateBooking(config) {
         toInput: "#toTrainInput",
         dateInput: "input[placeholder='GidişTarihi']",
         searchBtn: "#searchSeferButton",
+        passengerDropdown: "input[placeholder='Yolcu Sayısı'], input[selenium-test='passenger']",
+        passengerIncrementBtn: ".passenger-item-container:first-child .p-inputnumber-button-up, .p-inputnumber-button-up",
         trainRow: (time) => `button[id^='gidis'][id$='btn']`, // We'll filter this by time in code
         selectBtn: ".btn-danger", // "Seçin" button
         continueBtn: ".btnContinue",
@@ -544,31 +574,27 @@ async function automateBooking(config) {
                 const calendarTables = document.querySelectorAll('.calendar-table');
                 let daySelected = false;
 
+                let dayElements = [];
                 if (calendarTables.length > 0) {
-                    const firstCalendar = calendarTables[0];
-                    const dayElements = Array.from(firstCalendar.querySelectorAll('span, td'));
-                    const dayToClick = dayElements.find(el =>
-                        el.textContent.trim() === targetDayInt.toString() &&
-                        !el.classList.contains('off') &&
-                        el.offsetParent !== null
-                    );
-                    if (dayToClick) {
-                        dayToClick.click();
-                        daySelected = true;
-                    }
+                    dayElements = Array.from(calendarTables[0].querySelectorAll('span, td'));
                 } else {
-                    const dayElements = Array.from(document.querySelectorAll('.ui-datepicker-calendar td, .p-datepicker-calendar td, .datepicker-days td'));
-                    const dayToClick = dayElements.find(el =>
-                        el.textContent.trim() === targetDayInt.toString() &&
-                        !el.classList.contains('ui-datepicker-other-month') &&
-                        !el.classList.contains('old') &&
-                        !el.classList.contains('new') &&
-                        el.offsetParent !== null
-                    );
-                    if (dayToClick) {
-                        dayToClick.click();
-                        daySelected = true;
-                    }
+                    dayElements = Array.from(document.querySelectorAll('.ui-datepicker-calendar td, .ui-datepicker-calendar span, .p-datepicker-calendar td, .p-datepicker-calendar span, .datepicker-days td, .datepicker-days span'));
+                }
+
+                const dayToClick = dayElements.find(el => {
+                    if (el.textContent.trim() !== targetDayInt.toString()) return false;
+
+                    const invalidClasses = ['p-datepicker-other-month', 'ui-datepicker-other-month', 'old', 'new', 'off', 'p-disabled', 'disabled'];
+                    if (invalidClasses.some(c => el.classList.contains(c) || el.closest('.' + c))) return false;
+
+                    if (el.offsetParent === null) return false;
+
+                    return true;
+                });
+
+                if (dayToClick) {
+                    dayToClick.click();
+                    daySelected = true;
                 }
 
                 if (!daySelected) {
@@ -581,6 +607,75 @@ async function automateBooking(config) {
 
                 await sleep(100);
                 document.body.click();
+            }
+
+            // Handle Passenger Count (if > 1)
+            const targetPassengerCount = parseInt(config.passengerCount, 10) || 1;
+            if (targetPassengerCount > 1) {
+                const passDropdown = document.querySelector(selectors.passengerDropdown);
+                if (passDropdown) {
+                    console.log(`Setting passenger count to ${targetPassengerCount}. Opening dropdown...`);
+                    // Robust click for dropdown
+                    passDropdown.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+                    passDropdown.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+                    passDropdown.click();
+                    passDropdown.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+                    passDropdown.dispatchEvent(new Event('click', { bubbles: true }));
+                    await sleep(400);
+
+                    // Find the increment button using a loop (wait for animation/render)
+                    let adultIncrementBtn = null;
+                    for (let k = 0; k < 15; k++) {
+                        // Based on user snippet, the + button is .btn-icon-add or button[aria-label='btnAdd']
+                        const incrementBtns = document.querySelectorAll(".btn-icon-add, button[aria-label='btnAdd']");
+                        if (incrementBtns.length > 0) {
+                            // Find the one that's currently visible
+                            const visibleBtn = Array.from(incrementBtns).find(btn => btn.offsetParent !== null) || incrementBtns[0];
+                            adultIncrementBtn = visibleBtn;
+                            break;
+                        }
+                        await sleep(200);
+                    }
+
+                    if (adultIncrementBtn) {
+                        for (let clickCount = 1; clickCount < targetPassengerCount; clickCount++) {
+                            adultIncrementBtn.focus();
+                            adultIncrementBtn.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+                            adultIncrementBtn.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+                            adultIncrementBtn.click();
+                            adultIncrementBtn.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+                            adultIncrementBtn.dispatchEvent(new Event('click', { bubbles: true }));
+                            await sleep(250);
+                        }
+
+                        // Try to aggressively set the input value just in case Vue requires it
+                        const quantityInput = adultIncrementBtn.parentElement ? adultIncrementBtn.parentElement.querySelector("input[name='quantity']") : null;
+                        if (quantityInput) {
+                            quantityInput.value = targetPassengerCount;
+                            quantityInput.dispatchEvent(new Event('input', { bubbles: true }));
+                            quantityInput.dispatchEvent(new Event('change', { bubbles: true }));
+                        }
+
+                        console.log("Incremented passenger. Looking for 'Uygula' button...");
+                        // Click the "Uygula" (Apply) button
+                        const applyBtn = document.querySelector("button[selenium-test='passenger-btn'], .passengerBtn .btn-primary");
+                        if (applyBtn) {
+                            applyBtn.focus();
+                            applyBtn.click();
+                            applyBtn.dispatchEvent(new Event('click', { bubbles: true }));
+                        } else {
+                            console.warn("Could not find 'Uygula' button. Trying document click.");
+                            document.body.click();
+                        }
+                    } else {
+                        console.warn("Could not find increment buttons (.btn-icon-add) inside passenger popover after waiting.");
+                        document.body.click(); // Close if failed
+                    }
+
+                    await sleep(400); // Give time for popover to close and dom to update
+                } else {
+                    console.warn("Passenger dropdown element not found.");
+                }
             }
 
             const searchBtn = document.querySelector(selectors.searchBtn);
@@ -671,160 +766,137 @@ async function automateBooking(config) {
         }
 
         // Step 3: Seat Selection Page
-        console.log(`Waiting for seat selection page... Target: Vagon ${vagonNo}, Seat ${koltukNo}`);
+        console.log(`Waiting for seat selection page...`);
         try {
-            // Try to wait for any of the vagon buttons to appear
             await waitFor(selectors.vagonButton, 20000);
         } catch (e) {
             console.warn("Vagon butonları standart seçiciyle bulunamadı, alternatif aranıyor...");
-            // Manual fallback wait if the specific selector fails
             await sleep(5000);
         }
         await sleep(1500); // Give extra time for layout to stabilize
 
-        // Select Vagon
-        const vagonButtons = Array.from(document.querySelectorAll(selectors.vagonButton));
-        let vagonBtnFound = false;
-        console.log(`Looking for Vagon: ${vagonNo} among ${vagonButtons.length} buttons`);
+        // --- LOOP OVER TARGET SEATS ---
+        for (let i = 0; i < targetSeats.length; i++) {
+            const currentSeatTarget = targetSeats[i];
+            const vagonNo = currentSeatTarget.vagon;
+            const koltukNo = currentSeatTarget.seat;
+            const currentGender = (i === 0) ? config.gender : config.gender2;
 
-        for (const b of vagonButtons) {
-            const bText = b.textContent.trim().toUpperCase();
-            const target = vagonNo.toString().toUpperCase();
+            console.log(`--- Processing Seat ${i + 1}/${targetSeats.length}: Vagon ${vagonNo}, Koltuk ${koltukNo} ---`);
 
-            // Match "2" with "2. VAGON" or "2.VAGON" or exact match
-            const isMatch = bText === target ||
-                bText.startsWith(target + ".") ||
-                bText.startsWith(target + " ") ||
-                bText.includes(target + ". VAGON");
+            // Select Vagon
+            const vagonButtons = Array.from(document.querySelectorAll(selectors.vagonButton));
+            let vagonBtnFound = false;
 
-            if (isMatch) {
-                console.log(`MATCH FOUND! Clicking Vagon button: ${bText}`);
-                b.click();
-                vagonBtnFound = true;
-                break;
-            }
-        }
+            for (const b of vagonButtons) {
+                const bText = b.textContent.trim().toUpperCase();
+                const target = vagonNo.toString().toUpperCase();
 
-        if (!vagonBtnFound && vagonButtons.length > 0) {
-            console.warn(`Vagon ${vagonNo} tam olarak bulunamadı. Metinler:`, vagonButtons.map(b => b.textContent.trim()));
-            // Try fallback: click by index if vagonNo is small and button text contains it
-            const fallback = vagonButtons.find(b => b.textContent.includes(vagonNo.toString()));
-            if (fallback) {
-                console.log("Using non-exact fallback for vagon selection...");
-                fallback.click();
-                vagonBtnFound = true;
-            } else {
-                console.log("Falling back to first wagon.");
-                vagonButtons[0].click();
-            }
-        }
+                const isMatch = bText === target ||
+                    bText.startsWith(target + ".") ||
+                    bText.startsWith(target + " ") ||
+                    bText.includes(target + ". VAGON");
 
-        await sleep(500);
-
-        // Select Seat
-        console.log(`Attempting to select seat: ${koltukNo}`);
-
-        const findSeatElement = (seatNo) => {
-            const noLower = seatNo.toLowerCase();
-            // Strategy 1: seatNumber div
-            const seatNumberDivs = Array.from(document.querySelectorAll('.seatNumber'));
-            const matchingSeatDiv = seatNumberDivs.find(div => div.textContent.trim().toLowerCase() === noLower);
-            if (matchingSeatDiv) return matchingSeatDiv.closest('.seatMapClick');
-
-            // Strategy 2: Checkbox/Input value
-            const input = document.querySelector(selectors.seatCheckbox(seatNo));
-            if (input) return input.closest('.seatMapClick') || input;
-
-            return null;
-        };
-
-        const isSeatSelected = () => {
-            // Check if any expected input is checked
-            const checkedInput = document.querySelector("input[name='seatIds']:checked, input.ui-wagon-item-checkbox:checked");
-
-            // Legacy form check
-            const genderForm = document.querySelector("#cinsiyet_secimi_form");
-            const isGenderFormVisible = genderForm && genderForm.offsetParent !== null;
-
-            // New Popover check (Crucial fix)
-            const popoverBody = document.querySelector(".popover-body");
-            const isPopoverVisible = popoverBody && popoverBody.offsetParent !== null;
-
-            console.log("Selection Check:", { checkedInput: !!checkedInput, isGenderFormVisible, isPopoverVisible });
-
-            return !!checkedInput || isGenderFormVisible || isPopoverVisible;
-        };
-
-        let seatEl = findSeatElement(koltukNo);
-        let selectionSuccess = false;
-
-        if (seatEl) {
-            console.log(`Found element for ${koltukNo}, clicking...`);
-            // seatEl.scrollIntoView({ behavior: 'smooth', block: 'center' }); // Removed as requested
-            // await sleep(500); // Removed wait
-
-            // Robust Click
-            seatEl.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
-            seatEl.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
-            seatEl.click();
-            seatEl.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
-
-            await sleep(100); // Wait for potential network request/UI update
-
-            if (isSeatSelected()) {
-                console.log(`Seat ${koltukNo} successfully selected.`);
-                selectionSuccess = true;
-            } else {
-                console.warn(`Click on ${koltukNo} did not result in selection. Maybe occupied.`);
-            }
-        } else {
-            console.warn(`Specific seat element for ${koltukNo} not found.`);
-        }
-
-        // --- NO FALLBACK: Only specific seat selection is allowed ---
-        // If the specific seat was not found or selectable, we stop here.
-
-        if (!selectionSuccess) {
-            alert("Otomasyon: İstenen koltuk ve diğer alternatifler seçilemedi. Lütfen manuel seçiniz.");
-            return;
-        }
-
-        // Step 4: Gender Selection
-        if (config.gender) {
-            console.log("Handling gender selection for:", config.gender);
-            // Wait for gender popover to appear
-            await sleep(50);
-
-            const isWomen = config.gender === "Kadın" || config.gender === "W";
-            try {
-                // Robust approach: Look for specific images anywhere in the document
-                let genderBtn = null;
-                // Retry getting buttons by position
-                for (let k = 0; k < 15; k++) {
-                    const btns = document.querySelectorAll(".popover-body .popoverBtn");
-                    if (btns.length >= 2) {
-                        // Index 0: Women, Index 1: Men
-                        if (isWomen) {
-                            genderBtn = btns[0];
-                        } else {
-                            genderBtn = btns[1];
-                        }
-                        break;
-                    }
-                    await sleep(200);
+                if (isMatch) {
+                    console.log(`MATCH FOUND! Clicking Vagon button: ${bText}`);
+                    b.click();
+                    vagonBtnFound = true;
+                    break;
                 }
+            }
 
-                if (genderBtn) {
-                    console.log("Gender button found. Clicking...");
-                    genderBtn.click();
+            if (!vagonBtnFound && vagonButtons.length > 0) {
+                console.warn(`Vagon ${vagonNo} tam olarak bulunamadı.`);
+                const fallback = vagonButtons.find(b => b.textContent.includes(vagonNo.toString()));
+                if (fallback) {
+                    fallback.click();
+                    vagonBtnFound = true;
                 } else {
-                    console.warn(`Gender button (positional) not found after wait.`);
+                    vagonButtons[0].click();
                 }
-
-            } catch (err) {
-                console.error("Error selecting gender:", err);
             }
-        }
+
+            await sleep(800); // Wait for wagon map to load/switch
+
+            // Select Seat
+            console.log(`Attempting to select seat: ${koltukNo}`);
+
+            const findSeatElement = (seatNo) => {
+                const noLower = seatNo.toLowerCase();
+                const seatNumberDivs = Array.from(document.querySelectorAll('.seatNumber'));
+                const matchingSeatDiv = seatNumberDivs.find(div => div.textContent.trim().toLowerCase() === noLower);
+                if (matchingSeatDiv) return matchingSeatDiv.closest('.seatMapClick');
+
+                const input = document.querySelector(selectors.seatCheckbox(seatNo));
+                if (input) return input.closest('.seatMapClick') || input;
+
+                return null;
+            };
+
+            const isSeatSelected = () => {
+                const checkedInput = document.querySelector(`input[name='seatIds'][value='${koltukNo}']:checked, input.ui-wagon-item-checkbox[value='${koltukNo}']:checked`);
+                const popoverBody = document.querySelector(".popover-body");
+                const isPopoverVisible = popoverBody && popoverBody.offsetParent !== null;
+                return !!checkedInput || isPopoverVisible;
+            };
+
+            let seatEl = findSeatElement(koltukNo);
+            let selectionSuccess = false;
+
+            if (seatEl) {
+                console.log(`Found element for ${koltukNo}, clicking...`);
+                seatEl.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+                seatEl.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+                seatEl.click();
+                seatEl.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+
+                await sleep(400); // Wait for gender popover
+
+                if (isSeatSelected()) {
+                    console.log(`Seat ${koltukNo} successfully selected or opened popover.`);
+                    selectionSuccess = true;
+                } else {
+                    console.warn(`Click on ${koltukNo} did not result in selection.`);
+                }
+            } else {
+                console.warn(`Specific seat element for ${koltukNo} not found.`);
+            }
+
+            if (!selectionSuccess) {
+                alert(`Otomasyon: İstenen koltuk (${koltukNo}) seçilemedi! Manuel devam edin.`);
+                return; // Stop processing further seats
+            }
+
+            // Select Gender
+            if (currentGender) {
+                console.log("Handling gender selection for:", currentGender);
+                await sleep(200);
+
+                const isWomen = currentGender === "Kadın" || currentGender === "W";
+                try {
+                    let genderBtn = null;
+                    for (let k = 0; k < 15; k++) {
+                        const btns = document.querySelectorAll(".popover-body .popoverBtn");
+                        if (btns.length >= 2) {
+                            genderBtn = isWomen ? btns[0] : btns[1];
+                            break;
+                        }
+                        await sleep(200);
+                    }
+
+                    if (genderBtn) {
+                        console.log(`Gender button found for seat ${koltukNo}. Clicking...`);
+                        genderBtn.click();
+                        await sleep(300); // Wait for popover to close
+                    } else {
+                        console.warn(`Gender button not found for seat ${koltukNo}.`);
+                    }
+
+                } catch (err) {
+                    console.error("Error selecting gender:", err);
+                }
+            }
+        } // End of Seats Loop
 
 
         // Final Success Message
@@ -847,9 +919,10 @@ async function automateBooking(config) {
         overlay.style.fontSize = '16px';
         overlay.style.borderRadius = '5px';
         overlay.style.boxShadow = '0 4px 6px rgba(0,0,0,0.1)';
-        overlay.innerText = "BİLET SEÇİLDİ! Lütfen Ödeme Yapın.";
+        overlay.innerText = "BİLETLER SEÇİLDİ! Lütfen Ödeme Yapın.";
         document.body.appendChild(overlay);
-        chrome.runtime.sendMessage({ action: "LOG", message: "Koltuk (" + koltukNo + ") başarıyla seçildi. Ödeme bekleniyor." }).catch(() => { });
+        const logSeatLabels = targetSeats.map(s => s.seat).join(" ve ");
+        chrome.runtime.sendMessage({ action: "LOG", message: "Koltuklar (" + logSeatLabels + ") başarıyla seçildi. Ödeme bekleniyor." }).catch(() => { });
 
         // Trigger Booking Success Action (Ends Trial)
         chrome.runtime.sendMessage({ action: "BOOKING_SUCCESS" }).catch(() => { });

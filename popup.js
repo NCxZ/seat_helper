@@ -60,6 +60,18 @@ document.addEventListener("DOMContentLoaded", async () => {
             }
         }
     });
+
+    // Passenger count UI toggle
+    const passengerCountEl = document.getElementById("passengerCount");
+    const gender2Group = document.getElementById("gender2-group");
+    passengerCountEl.addEventListener("change", (e) => {
+        if (e.target.value === "2") {
+            gender2Group.style.display = "block";
+        } else {
+            gender2Group.style.display = "none";
+        }
+        saveInputs();
+    });
     // Listen for log messages
     chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
         if (request.action === "LOG") {
@@ -414,7 +426,10 @@ function startMonitoring() {
     const dateVal = document.getElementById("date").value;
     const timeCheckboxes = document.querySelectorAll(".time-checkbox");
     const times = Array.from(timeCheckboxes).filter(cb => cb.checked).map(cb => cb.value);
+    const passengerCount = parseInt(document.getElementById("passengerCount").value, 10);
     const gender = document.getElementById("gender").value;
+    const gender2 = document.getElementById("gender2").value;
+    const yanYana = document.getElementById("yanYana").checked;
 
     if (!departure || !arrival || !dateVal || times.length === 0) {
         log("Lütfen tüm alanları doldurun ve en az bir sefer seçin.");
@@ -461,7 +476,10 @@ function startMonitoring() {
         simpleDate: `${day}.${month}.${year}`,
         inputDate: dateVal,
         times,
+        passengerCount,
         gender,
+        gender2,
+        yanYana,
         allowedClasses
     };
 
@@ -508,7 +526,10 @@ function saveInputs() {
         arrival: document.getElementById("arrival").value,
         date: document.getElementById("date").value,
         times: selectedTimes,
+        passengerCount: document.getElementById("passengerCount").value,
         gender: document.getElementById("gender").value,
+        gender2: document.getElementById("gender2").value,
+        yanYana: document.getElementById("yanYana").checked,
         savedClasses: savedClasses
     };
     chrome.storage.local.set({ savedInputs: data });
@@ -536,7 +557,10 @@ function restoreInputs() {
                 arrival: mc.arrival,
                 date: restoredDate || mc.date, // mc.date is a last resort label
                 times: mc.times || [],
+                passengerCount: mc.passengerCount || 1,
                 gender: mc.gender,
+                gender2: mc.gender2 || "Erkek",
+                yanYana: !!mc.yanYana,
                 savedClasses: mc.allowedClasses || {}
             };
         }
@@ -567,7 +591,17 @@ function restoreInputs() {
             if (d.departure) document.getElementById("departure").value = d.departure;
             if (d.arrival) document.getElementById("arrival").value = d.arrival;
             if (d.date) document.getElementById("date").value = d.date;
+            if (d.passengerCount) document.getElementById("passengerCount").value = d.passengerCount;
             if (d.gender) document.getElementById("gender").value = d.gender;
+            if (d.gender2) document.getElementById("gender2").value = d.gender2;
+            if (d.yanYana !== undefined) document.getElementById("yanYana").checked = d.yanYana;
+
+            // Trigger UI updates
+            if (d.passengerCount === "2" || d.passengerCount === 2) {
+                document.getElementById("gender2-group").style.display = "block";
+            } else {
+                document.getElementById("gender2-group").style.display = "none";
+            }
 
             if (d.departure && d.date && authToken) {
                 fetchSeferTimes().then(() => {

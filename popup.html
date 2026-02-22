@@ -51,11 +51,33 @@
                         <input type="date" id="date">
                     </div>
                     <div class="form-group">
-                        <label>Cinsiyet</label>
+                        <label>Yolcu Sayısı</label>
+                        <select id="passengerCount">
+                            <option value="1">1</option>
+                            <option value="2">2</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Row 1.5: Gender Selection -->
+                <div class="form-row" style="margin-top: -8px;">
+                    <div class="form-group">
+                        <label>1. Yolcu Cinsiyet</label>
                         <select id="gender">
                             <option value="Erkek">Erkek</option>
                             <option value="Kadın">Kadın</option>
                         </select>
+                    </div>
+                    <div class="form-group" id="gender2-group" style="display:none;">
+                        <label>2. Yolcu Cinsiyet</label>
+                        <select id="gender2">
+                            <option value="Erkek">Erkek</option>
+                            <option value="Kadın">Kadın</option>
+                        </select>
+                        <div style="margin-top: 6px; display: flex; align-items: center; gap: 4px;">
+                            <input type="checkbox" id="yanYana" style="margin:0; width:auto; height:auto;">
+                            <label for="yanYana" style="margin:0; cursor:pointer;">Yan Yana Koltuklar</label>
+                        </div>
                     </div>
                 </div>
 
