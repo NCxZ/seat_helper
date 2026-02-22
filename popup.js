@@ -64,112 +64,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
         if (request.action === "LOG") {
             log(request.message);
-        } else if (request.action === "LIMIT_REACHED") {
-            updateStatus("Süre Doldu", "red");
-            document.getElementById("status-text").innerText = "Süre Doldu (Kısıtlı)";
-            alert("Ücretsiz sürüm süreniz doldu. Sınırsız kullanım için yükseltin.");
         }
     });
-
-    // LICENSE UI LISTENERS
-    document.getElementById("btn-upgrade").addEventListener("click", () => {
-        document.getElementById("license-modal").style.display = "flex";
-    });
-    document.querySelector(".close-modal").addEventListener("click", () => {
-        document.getElementById("license-modal").style.display = "none";
-    });
-    document.getElementById("btn-close-modal-btn").addEventListener("click", () => {
-        document.getElementById("license-modal").style.display = "none";
-    });
-    document.getElementById("btn-activate-license").addEventListener("click", () => {
-        const key = document.getElementById("license-key-input").value.trim();
-        if (!key) return;
-
-        const btn = document.getElementById("btn-activate-license");
-        const msg = document.getElementById("license-msg");
-
-        btn.disabled = true;
-        btn.innerText = "Doğrulanıyor...";
-        msg.innerText = "";
-
-        chrome.runtime.sendMessage({ action: "VERIFY_LICENSE", key: key }, (res) => {
-            btn.disabled = false;
-            btn.innerText = "Aktifleştir";
-
-            if (res.success) {
-                msg.style.color = "green";
-                msg.innerText = "Lisans Aktif!";
-                setTimeout(() => {
-                    document.getElementById("license-modal").style.display = "none";
-                    checkLicenseStatus();
-                }, 1000);
-            } else {
-                msg.style.color = "red";
-                msg.innerText = res.error || "Hata oluştu";
-            }
-        });
-    });
-
-    checkLicenseStatus();
 });
-
-function checkLicenseStatus() {
-    chrome.runtime.sendMessage({ action: "GET_LICENSE_STATUS" }, (state) => {
-        const panel = document.getElementById("license-panel");
-        const licenseBadge = document.getElementById("license-badge");
-
-        const title = document.getElementById("license-title");
-        const subtitle = document.getElementById("license-subtitle");
-        const icon = document.getElementById("license-icon");
-        const upgradeBtn = document.getElementById("btn-upgrade");
-        const startBtn = document.getElementById("btn-start");
-
-        if (state && state.isPro) {
-            // PRO STATE: Show minimal badge in header, hide big panel
-            panel.style.display = "none";
-            licenseBadge.style.display = "flex";
-
-            // Enable start button
-            startBtn.disabled = false;
-            startBtn.style.background = "";
-            startBtn.style.cursor = "";
-            if (startBtn.innerHTML.includes("LİMİT")) startBtn.innerHTML = "<span>▶</span> BAŞLAT";
-
-        } else {
-            // FREE STATE: Show big panel for upgrade, hide header badge
-            panel.style.display = "flex";
-            licenseBadge.style.display = "none";
-
-            panel.classList.remove("pro");
-            icon.textContent = "🔒";
-            title.textContent = "Ücretsiz Sürüm";
-            upgradeBtn.style.display = "block";
-
-            // Check Limits (60 min or 1 booking)
-            const FREE_LIMIT_MS = 60 * 60 * 1000;
-            const isLimitReached = (state.totalUsage >= FREE_LIMIT_MS) || (state.bookingCount >= 1);
-
-            if (isLimitReached) {
-                subtitle.textContent = "Deneme Hakkınız Doldu!";
-                subtitle.style.color = "#ef4444";
-
-                startBtn.disabled = true;
-                startBtn.innerHTML = "<span>🚫</span> LİMİT DOLDU";
-                startBtn.style.background = "#94a3b8"; // Grey
-                startBtn.style.cursor = "not-allowed";
-                startBtn.title = "Ücretsiz kullanım hakkınız doldu. Devam etmek için yükseltin.";
-            } else {
-                subtitle.textContent = "1 Saat / 1 İşlem Limiti";
-                subtitle.style.color = ""; // Reset
-
-                startBtn.disabled = false;
-                startBtn.style.background = "";
-                startBtn.style.cursor = "";
-                if (startBtn.innerHTML.includes("LİMİT")) startBtn.innerHTML = "<span>▶</span> BAŞLAT";
-            }
-        }
-    });
-}
 
 async function loadStations() {
     updateStatus("İstasyonlar Yükleniyor...", "orange");
@@ -693,11 +590,5 @@ function restoreInputs() {
     });
 }
 
-chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
-    if (request.action === "LIMIT_REACHED") {
-        setRunningState(false);
-        checkLicenseStatus();
-        // Optional: Show alert or highlight
-    }
-});
+
 

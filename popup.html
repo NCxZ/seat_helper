@@ -14,32 +14,11 @@
         <div class="header">
             <h3>🚄 TCDD Bot</h3>
             <div class="header-badges">
-                <div id="license-badge" class="status-badge license-active" style="display:none;"
-                    title="Lisans aktif! Sınırsız kullanım yapabilirsiniz. Teşekkürler ❤️">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
-                        stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-                        <path d="M9 12l2 2 4-4" />
-                    </svg>
-                    <span>Lisanslı</span>
-                </div>
                 <div id="status-panel" class="status-badge">
                     <div class="dot"></div>
                     <span id="status-text">Hazır</span>
                 </div>
             </div>
-        </div>
-
-        <!-- License Dashboard -->
-        <div id="license-panel" class="license-box">
-            <div class="license-info">
-                <span id="license-icon" class="status-icon">🔒</span>
-                <div class="license-details">
-                    <span id="license-title">Ücretsiz Sürüm</span>
-                    <span id="license-subtitle">1 Saat / 1 İşlem Limiti</span>
-                </div>
-            </div>
-            <button id="btn-upgrade" class="premium-btn">YÜKSELT ✨</button>
         </div>
 
         <!-- Route Card -->
@@ -114,27 +93,7 @@
         </button>
     </div>
 
-    <!-- License Modal -->
-    <div id="license-modal" class="modal" style="display:none;">
-        <div class="modal-content">
-            <span class="close-modal">&times;</span>
-            <h4 style="margin-top:0;">Lisans Aktivasyonu</h4>
-            <p style="font-size:12px; color:#64748b;">Sınırsız kullanım için lisans anahtarınızı giriniz.</p>
 
-            <input type="text" id="license-key-input" placeholder="PRO-XXXX-XXXX"
-                style="letter-spacing:1px; text-transform:uppercase;">
-
-            <button id="btn-activate-license" class="primary-btn"
-                style="margin-top:12px; width:100%;">AKTİFLEŞTİR</button>
-
-            <button id="btn-close-modal-btn" class="secondary-btn">VAZGEÇ</button>
-
-            <p id="license-msg" style="font-size:11px; margin-top:8px; height:14px;"></p>
-
-            <hr>
-            <a href="#" id="buy-link" style="font-size:11px;">Lisans Satın Al &rarr;</a>
-        </div>
-    </div>
 
     <script src="popup.js"></script>
 </body>

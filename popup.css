@@ -106,12 +106,6 @@ label {
     color: var(--success-text);
 }
 
-.status-badge.license-active {
-    background: linear-gradient(135deg, #dcfce7 0%, #f0fdf4 100%);
-    color: #15803d;
-    border: 1px solid #bbf7d0;
-}
-
 .dot {
     width: 8px;
     height: 8px;
@@ -136,93 +130,6 @@ label {
     100% {
         opacity: 1;
     }
-}
-
-/* License Box (Premium) */
-.license-box {
-    padding: 8px 12px;
-    border-radius: var(--radius);
-    background: linear-gradient(135deg, #fffbeb 0%, #fff 100%);
-    border: 1px solid #fde68a;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    box-shadow: var(--shadow-sm);
-}
-
-.license-info {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-}
-
-.status-icon {
-    font-size: 18px;
-    /* Slightly smaller */
-}
-
-.license-details {
-    display: flex;
-    flex-direction: column;
-}
-
-#license-title {
-    font-weight: 700;
-    font-size: 12px;
-    color: var(--warning-text);
-}
-
-#license-subtitle {
-    font-size: 10px;
-    color: var(--warning-text);
-    opacity: 0.8;
-}
-
-.premium-btn {
-    background: linear-gradient(145deg, #fbbf24, #d97706);
-    color: white;
-    border: none;
-    padding: 4px 12px;
-    border-radius: 20px;
-    font-size: 10px;
-    font-weight: 700;
-    cursor: pointer;
-    box-shadow: 0 2px 4px rgba(245, 158, 11, 0.3);
-    transition: all 0.2s ease;
-}
-
-.premium-btn:hover {
-    transform: translateY(-1px);
-    box-shadow: 0 4px 8px rgba(245, 158, 11, 0.4);
-}
-
-/* Pro State */
-.license-box.pro {
-    background: linear-gradient(135deg, #f0fdf4 0%, #ffffff 100%);
-    border-color: #bbf7d0;
-    padding: 8px 12px;
-    justify-content: center;
-}
-
-.license-box.pro .license-info {
-    gap: 8px;
-}
-
-.license-box.pro .status-icon {
-    font-size: 16px;
-}
-
-.license-box.pro #license-title {
-    color: var(--success-text);
-    font-size: 12px;
-    font-weight: 600;
-}
-
-.license-box.pro #license-subtitle {
-    color: var(--success-text);
-    font-size: 10px;
-    opacity: 0.8;
-    font-weight: 500;
 }
 
 /* Cards */
@@ -425,61 +332,6 @@ input[type="date"] {
     max-height: 100px;
     overflow-y: auto;
     border: 1px solid #334155;
-}
-
-/* Modal */
-.modal {
-    position: fixed;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    background: rgba(15, 23, 42, 0.6);
-    backdrop-filter: blur(2px);
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    z-index: 1000;
-}
-
-.modal-content {
-    background: var(--surface);
-    padding: 24px;
-    border-radius: 16px;
-    width: 280px;
-    box-shadow: var(--shadow);
-    text-align: center;
-    position: relative;
-    /* Fix for absolute positioning of close icon */
-}
-
-.secondary-btn {
-    width: 100%;
-    padding: 10px;
-    margin-top: 8px;
-    border: 1px solid #e2e8f0;
-    border-radius: var(--radius);
-    background: transparent;
-    color: var(--text-light);
-    font-size: 12px;
-    font-weight: 600;
-    cursor: pointer;
-    transition: all 0.2s;
-}
-
-.secondary-btn:hover {
-    background: #f1f5f9;
-    color: var(--text);
-    border-color: #cbd5e1;
-}
-
-.close-modal {
-    position: absolute;
-    right: 24px;
-    top: 24px;
-    font-size: 20px;
-    cursor: pointer;
-    color: var(--text-light);
 }
 
 /* Utilities */
