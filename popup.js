@@ -208,6 +208,14 @@ async function fetchSeferTimes() {
 
     allFetchedTrains = []; // Reset
 
+    const timeContainer = document.getElementById("time-checkbox-container");
+    const classesContainer = document.getElementById("class-checkbox-container");
+
+    // Show loading skeleton (12 boxes for times, 3 boxes for classes)
+    const skeletonHTML = '<div class="skeleton-box"></div>';
+    timeContainer.innerHTML = skeletonHTML.repeat(12);
+    classesContainer.innerHTML = skeletonHTML.repeat(3);
+
     // Delegate API call to background to avoid CORS/Fetch issues in Popup
     return new Promise((resolve) => {
         chrome.runtime.sendMessage({

@@ -496,46 +496,91 @@ async function automateBooking(config) {
 
             const dateEl = document.querySelector(selectors.dateInput);
             if (dateEl) {
-                console.log(`Selecting date using Datepicker UI: ${config.simpleDate}`);
-                const [targetDay] = config.simpleDate.split('.'); // Get "05" from "05.01.2026"
-                const dayInt = parseInt(targetDay, 10).toString();
+                console.log(`Selecting date with UI calendar... target: ${config.simpleDate}`);
+
+                const [targetDayStr, targetMonthStr, targetYearStr] = config.simpleDate.split('.');
+                const targetDayInt = parseInt(targetDayStr, 10);
+                const targetMonthInt = parseInt(targetMonthStr, 10);
+                const targetYearInt = parseInt(targetYearStr, 10);
 
                 dateEl.focus();
-                dateEl.click(); // Open Datepicker
-                await sleep(100);
+                dateEl.click();
+                await sleep(200);
 
-                // Find the day in the calendar grid (handles multiple months if visible)
+                let currentVal = dateEl.value;
+                let currentMonth = new Date().getMonth() + 1;
+                let currentYear = new Date().getFullYear();
+
+                if (currentVal && currentVal.includes('.')) {
+                    const parts = currentVal.split('.');
+                    if (parts.length === 3) {
+                        currentMonth = parseInt(parts[1], 10);
+                        currentYear = parseInt(parts[2], 10);
+                    }
+                }
+
+                let diffMonths = (targetYearInt - currentYear) * 12 + (targetMonthInt - currentMonth);
+                console.log(`Calendar diff: ${diffMonths} months. Current: ${currentMonth}. Target: ${targetMonthInt}`);
+
+                while (diffMonths > 0) {
+                    const nextBtn = document.querySelector('.calendar-table th.next, .ui-datepicker-next, .p-datepicker-next');
+                    if (nextBtn) {
+                        nextBtn.click();
+                        await sleep(200);
+                    } else break;
+                    diffMonths--;
+                }
+                while (diffMonths < 0) {
+                    const prevBtn = document.querySelector('.calendar-table th.prev, .ui-datepicker-prev, .p-datepicker-prev');
+                    if (prevBtn) {
+                        prevBtn.click();
+                        await sleep(200);
+                    } else break;
+                    diffMonths++;
+                }
+
+                await sleep(200);
+
                 const calendarTables = document.querySelectorAll('.calendar-table');
                 let daySelected = false;
 
                 if (calendarTables.length > 0) {
-                    // Usually the first calendar is the current/target month if we just opened it
                     const firstCalendar = calendarTables[0];
                     const dayElements = Array.from(firstCalendar.querySelectorAll('span, td'));
-
-                    // Filter for the exact day number. We avoid 'next-month' or 'prev-month' classes if present
                     const dayToClick = dayElements.find(el =>
-                        el.textContent.trim() === dayInt &&
-                        !el.classList.contains('off') && // commonly used for other month days
+                        el.textContent.trim() === targetDayInt.toString() &&
+                        !el.classList.contains('off') &&
                         el.offsetParent !== null
                     );
-
                     if (dayToClick) {
-                        console.log(`Clicking day ${dayInt} in calendar.`);
+                        dayToClick.click();
+                        daySelected = true;
+                    }
+                } else {
+                    const dayElements = Array.from(document.querySelectorAll('.ui-datepicker-calendar td, .p-datepicker-calendar td, .datepicker-days td'));
+                    const dayToClick = dayElements.find(el =>
+                        el.textContent.trim() === targetDayInt.toString() &&
+                        !el.classList.contains('ui-datepicker-other-month') &&
+                        !el.classList.contains('old') &&
+                        !el.classList.contains('new') &&
+                        el.offsetParent !== null
+                    );
+                    if (dayToClick) {
                         dayToClick.click();
                         daySelected = true;
                     }
                 }
 
                 if (!daySelected) {
-                    console.warn("Could not find day in datepicker, falling back to basic value set.");
+                    console.warn("Could not click day in UI! Forcing input value.");
+                    dateEl.removeAttribute('readonly');
                     dateEl.value = config.simpleDate;
                     dateEl.dispatchEvent(new Event('input', { bubbles: true }));
                     dateEl.dispatchEvent(new Event('change', { bubbles: true }));
                 }
 
                 await sleep(100);
-                document.body.click(); // Ensure overlay is closed
+                document.body.click();
             }
 
             const searchBtn = document.querySelector(selectors.searchBtn);
