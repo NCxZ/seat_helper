@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "TCDD Bilet Tutucu",
-  "version": "1.0",
+  "version": "1.1",
   "description": "TCDD'nin seçilen seferin koltuklarını kontrol eder ve bulduğu koltuğu açık olan bilet alma sayfasında seçer.",
   "permissions": [
     "activeTab",
@@ -9,8 +9,7 @@
     "storage",
     "webRequest",
     "declarativeNetRequest",
-    "notifications",
-    "offscreen"
+    "notifications"
   ],
   "background": {
     "service_worker": "background.js"

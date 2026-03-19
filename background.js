@@ -1,4 +1,4 @@
-importScripts('nacl.min.js');
+
 
 let monitoringInterval = null;
 let currentConfig = null;
