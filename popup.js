@@ -41,6 +41,44 @@ document.addEventListener("DOMContentLoaded", async () => {
     document.getElementById("departure").addEventListener("change", fetchSeferTimes);
     document.getElementById("arrival").addEventListener("change", fetchSeferTimes);
 
+    // Donation Modal listeners
+    const btnDonate = document.getElementById("btn-donate");
+    const donationModal = document.getElementById("donation-modal");
+    const closeDonationBtn = document.getElementById("close-donation");
+
+    if (btnDonate && donationModal && closeDonationBtn) {
+        btnDonate.addEventListener("click", () => {
+            donationModal.classList.remove("hidden");
+        });
+
+        closeDonationBtn.addEventListener("click", () => {
+            donationModal.classList.add("hidden");
+        });
+
+        donationModal.addEventListener("click", (e) => {
+            if (e.target === donationModal) {
+                donationModal.classList.add("hidden");
+            }
+        });
+
+        const qrImg = document.getElementById("binance-qr-img");
+        if (qrImg) {
+            qrImg.onerror = function() {
+                this.onerror = null;
+                this.style.display = 'none';
+                const wrapper = this.parentElement;
+                const msg = document.createElement('div');
+                msg.style.color = '#64748b';
+                msg.style.fontSize = '12px';
+                msg.style.paddingTop = '60px';
+                msg.style.textAlign = 'center';
+                msg.style.fontWeight = 'bold';
+                msg.innerHTML = 'Görsel Bulunamadı<br><br><span style="font-weight:normal;font-size:10px;">Lütfen qr kodunuzu klasöre "binance-qr.png" adıyla ekleyin.</span>';
+                wrapper.appendChild(msg);
+            };
+        }
+    }
+
     // Check if monitoring
     chrome.storage.local.get(['isMonitoring'], (res) => {
         if (res.isMonitoring) {

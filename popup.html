@@ -14,6 +14,11 @@
         <div class="header">
             <h3>🚄 TCDD Bot</h3>
             <div class="header-badges">
+                <!-- Donation Button -->
+                <button id="btn-donate" class="donation-btn" title="Beni Destekle">
+                    <svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" class="css-i6dzq1"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>
+                    Destek Ol
+                </button>
                 <div id="status-panel" class="status-badge">
                     <div class="dot"></div>
                     <span id="status-text">Hazır</span>
@@ -116,7 +121,35 @@
         </button>
     </div>
 
+    <!-- Donation Modal -->
+    <div id="donation-modal" class="modal hidden">
+        <div class="modal-content binance-theme">
+            <span class="close-btn" id="close-donation">&times;</span>
+            
+            <div class="binance-header">
+                <svg viewBox="0 0 24 24" width="24" height="24" fill="#FCD535">
+                    <path d="M16.624 13.9202l2.7175 2.7154-7.353 7.353-7.353-7.353 2.7175-2.7154 4.6355 4.6595 4.6355-4.6595zm4.6366-4.6366L24 12l-2.7394 2.7164-2.7175-2.7164 2.7175-2.7164zM7.376 10.0798L4.6585 7.3644 12.0115.0114l7.353 7.353-2.7175 2.7154-4.6355-4.6594-4.6355 4.6594zM2.7394 9.2836L0 12l2.7394 2.7164 2.7175-2.7164-2.7175-2.7164zM12.0115 15.4194L8.592 12l3.4195-3.4194L15.431 12l-3.4195 3.4194z"/>
+                </svg>
+                <span class="binance-text">BINANCE PAY</span>
+            </div>
+            
+            <div class="qr-card">
+                <p class="qr-instruction">Bana kripto para ile destek olmak için Binance uygulamasından QR kodu okutabilirsiniz.</p>
+                <div class="qr-wrapper">
+                    <img src="binance-qr.png" alt="Binance QR Kodu" id="binance-qr-img" />
+                </div>
+            </div>
 
+            <div class="nickname-card">
+                <span class="nickname-label">Kullanıcı Adı</span>
+                <span class="nickname-value">User-72737</span>
+            </div>
+
+            <div class="review-card">
+                <p>Geri bildiriminiz benim için çok değerli! Lütfen mağazada <strong>olumlu veya olumsuz</strong> yorumlarınızı paylaşmayı unutmayın. 🌟</p>
+            </div>
+        </div>
+    </div>
 
     <script src="popup.js"></script>
 </body>

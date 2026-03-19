@@ -381,3 +381,176 @@ button:disabled {
         opacity: 0.8;
     }
 }
+
+/* Donation Button */
+.donation-btn {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 10px;
+    border-radius: 20px;
+    background: #fef3c7;
+    color: #b45309;
+    border: 1px solid #fde68a;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.donation-btn:hover {
+    background: #fde68a;
+    transform: scale(1.05);
+}
+
+.donation-btn svg {
+    color: #ea580c;
+}
+
+/* Modal Core */
+.modal {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(15, 23, 42, 0.75);
+    backdrop-filter: blur(4px);
+    z-index: 9999;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 1;
+    transition: opacity 0.2s ease-in-out;
+}
+
+.modal.hidden {
+    display: none !important;
+    opacity: 0;
+}
+
+/* Binance Theme Modal Content */
+.modal-content.binance-theme {
+    background: #181a20; /* Binance dark background */
+    width: 300px;
+    border-radius: 16px;
+    padding: 24px 20px;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+    position: relative;
+    color: white;
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    animation: modalSlideUp 0.3s ease-out;
+}
+
+@keyframes modalSlideUp {
+    from { transform: translateY(20px); opacity: 0; }
+    to { transform: translateY(0); opacity: 1; }
+}
+
+.close-btn {
+    position: absolute;
+    top: 12px;
+    right: 16px;
+    font-size: 24px;
+    font-weight: bold;
+    color: #848e9c;
+    cursor: pointer;
+    transition: color 0.2s;
+    line-height: 1;
+}
+
+.close-btn:hover {
+    color: white;
+}
+
+/* Binance Header */
+.binance-header {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    margin-bottom: 24px;
+}
+
+.binance-text {
+    font-size: 20px;
+    font-weight: 700;
+    color: white;
+    letter-spacing: 0.5px;
+}
+
+/* QR Card */
+.qr-card {
+    background: #1e2329;
+    border-radius: 12px;
+    padding: 20px;
+    text-align: center;
+    margin-bottom: 16px;
+    border: 1px solid #2b3139;
+}
+
+.qr-instruction {
+    font-size: 13px;
+    color: #eaecef;
+    margin: 0 0 16px 0;
+}
+
+.qr-wrapper {
+    background: white;
+    padding: 12px;
+    border-radius: 8px;
+    display: inline-block;
+    width: 200px;
+    height: 200px;
+}
+
+.qr-wrapper img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+/* Nickname Card */
+.nickname-card {
+    background: #1e2329;
+    border-radius: 12px;
+    padding: 16px 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border: 1px solid #2b3139;
+}
+
+.nickname-label {
+    font-size: 13px;
+    color: #848e9c;
+}
+
+.nickname-value {
+    font-size: 14px;
+    font-weight: 600;
+    color: white;
+}
+
+/* Review Card */
+.review-card {
+    margin-top: 16px;
+    padding: 12px;
+    background: rgba(43, 49, 57, 0.5);
+    border-radius: 8px;
+    border: 1px dashed #474d57;
+    text-align: center;
+}
+
+.review-card p {
+    margin: 0;
+    font-size: 11px;
+    color: #b7bdc6;
+    line-height: 1.4;
+}
+
+.review-card strong {
+    color: #FCD535;
+    font-weight: 600;
+}
