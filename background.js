@@ -9,7 +9,9 @@ let cachedTrains = null;
 chrome.webRequest.onBeforeSendHeaders.addListener(
     (details) => {
         const authHeader = details.requestHeaders.find(h => h.name.toLowerCase() === 'authorization');
-        if (authHeader) {
+        const unitIdHeader = details.requestHeaders.find(h => h.name.toLowerCase() === 'unit-id');
+
+        if (authHeader || unitIdHeader) {
             // Store ALL headers to ensure we mimic the browser request exactly (needed for unit-id etc.)
             const headers = {};
             details.requestHeaders.forEach(h => {
@@ -20,10 +22,10 @@ chrome.webRequest.onBeforeSendHeaders.addListener(
             });
 
             chrome.storage.local.set({
-                'authToken': authHeader.value,
+                'authToken': authHeader ? authHeader.value : "no-token",
                 'apiHeaders': headers
             }, () => {
-                console.log('Auth token and headers captured.');
+                console.log('Headers captured.');
             });
         }
     },
@@ -339,15 +341,24 @@ async function postRequest(url, body, token, savedHeaders = {}) {
     console.log(`Sending POST to ${url}`);
 
     const headers = {
-        "Content-Type": "application/json",
-        "Authorization": token,
-        "unit-id": "3895",
-        "channelId": "3"
+        ...savedHeaders,
+        "Content-Type": "application/json"
     };
 
-    // Force specific headers
-    // headers["unit-id"] = "3895";
-    // headers["channelId"] = "3";
+    // Ensure we send unit-id if it wasn't intercepted
+    if (!headers["unit-id"]) headers["unit-id"] = "3895";
+
+    // Set Authorization only if it's a real token
+    if (token && token !== "no-token" && token !== "not-needed") {
+        headers["Authorization"] = token;
+    } else {
+        delete headers["authorization"];
+        delete headers["Authorization"];
+    }
+
+    // Explicitly remove channelId as it might trigger 403 Forbidden
+    delete headers["channelid"];
+    delete headers["channelId"];
 
     console.log("Final Headers for Request:", JSON.stringify(headers));
 
@@ -377,7 +388,16 @@ async function postRequest(url, body, token, savedHeaders = {}) {
         throw new Error("Unauthorized");
     }
 
-    if (!response.ok) throw new Error(response.statusText);
+    if (!response.ok) {
+        let errorMsg = response.statusText;
+        try {
+            const errData = await response.json();
+            if (errData && errData.message) {
+                errorMsg = errData.message;
+            }
+        } catch (e) { }
+        throw new Error(errorMsg);
+    }
     return response.json();
 }
 

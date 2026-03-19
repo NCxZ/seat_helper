@@ -14,6 +14,31 @@
                     "header": "Referer",
                     "operation": "set",
                     "value": "https://ebilet.tcddtasimacilik.gov.tr/"
+                },
+                {
+                    "header": "Sec-Fetch-Site",
+                    "operation": "set",
+                    "value": "same-site"
+                },
+                {
+                    "header": "Sec-Fetch-Mode",
+                    "operation": "set",
+                    "value": "cors"
+                },
+                {
+                    "header": "sec-ch-ua",
+                    "operation": "set",
+                    "value": "\"Chromium\";v=\"122\", \"Not(A:Brand\";v=\"24\", \"Google Chrome\";v=\"122\""
+                },
+                {
+                    "header": "sec-ch-ua-mobile",
+                    "operation": "set",
+                    "value": "?0"
+                },
+                {
+                    "header": "sec-ch-ua-platform",
+                    "operation": "set",
+                    "value": "\"Windows\""
                 }
             ]
         },

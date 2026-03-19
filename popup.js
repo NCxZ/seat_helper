@@ -243,14 +243,21 @@ async function fetchSeferTimes() {
                 return;
             }
 
+            const timeContainer = document.getElementById("time-checkbox-container");
+            const classesContainer = document.getElementById("class-checkbox-container");
+
             if (response.error) {
-                log("API Hatası: " + response.error);
+                log("Bilgi: " + response.error);
+                timeContainer.innerHTML = `<div style="grid-column: span 3; background: #fef2f2; border: 1px solid #fecaca; color: #dc2626; padding: 10px; border-radius: var(--radius-sm); font-size: 11px; text-align: center; font-weight: 500;">
+                    ${response.error}<br>
+                    <span style="opacity: 0.8; font-size: 10px; display: inline-block; margin-top: 4px;">Lütfen kalkış ve varış istasyonlarını kontrol edin.</span>
+                </div>`;
+                if (classesContainer) classesContainer.innerHTML = "";
                 resolve();
                 return;
             }
 
             const data = response.data;
-            const timeContainer = document.getElementById("time-checkbox-container");
             timeContainer.innerHTML = "";
 
             if (data && data.trainLegs && data.trainLegs.length > 0) {
